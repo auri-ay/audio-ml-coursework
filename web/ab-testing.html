@@ -10,10 +10,10 @@
 <h1>AB Testing</h1>
 <div>
     <h2>Ground Truth</h2>
-    <audio controls id="audio-ground-truth"></audio>
+    <audio controls id="ground-truth-audio-player"></audio>
 </div>
 
-<div>
+<div class="samples">
     <h2>Samples</h2>
     <div class="column">
         <div class="row">
@@ -32,6 +32,12 @@
             <audio controls></audio>
         </div>
 
+        <div class="row">
+            <label>
+                <input type="radio" name="sample" value="n">
+                None of the above
+            </label>
+        </div>
     </div>
 </div>
 
@@ -45,5 +51,6 @@
         <input type="button" value="Next" disabled>
     </div>
 </div>
+<script src="ab-testing.js"></script>
 </body>
 </html>

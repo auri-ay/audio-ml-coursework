@@ -1,5 +1,5 @@
 import base64
-from typing import TypedDict, cast
+from typing import TypedDict, cast, Literal
 
 from audioml.shared.data import AmpSetting
 
@@ -9,27 +9,47 @@ class DataURL(TypedDict):
     data: bytes
 
 
-class PostRequest[D: str | DataURL](TypedDict):
+class IndexPostRequest[D: str | DataURL](TypedDict):
     setting: AmpSetting
     dataUrl: D
 
-class Response[D: str | DataURL](TypedDict):
+class IndexResponse[D: str | DataURL](TypedDict):
     setting: AmpSetting
     original: D
     groundTruth: D
     prediction: D
 
-def parse_request(r: PostRequest[str]) -> PostRequest[DataURL]:
-    n = cast(PostRequest[DataURL], r)
+def parse_index_request(r: IndexPostRequest[str]) -> IndexPostRequest[DataURL]:
+    n = cast(IndexPostRequest[DataURL], r)
     n["dataUrl"] = parse_data_url(r["dataUrl"])
     return n
 
 
-def convert_response(r: Response[DataURL]) -> Response[str]:
-    n = cast(Response[str], r)
+def convert_index_response(r: IndexResponse[DataURL]) -> IndexResponse[str]:
+    n = cast(IndexResponse[str], r)
     n["original"] = dataurl_to_str(r["original"])
     n["groundTruth"] = dataurl_to_str(r["groundTruth"])
     n["prediction"] = dataurl_to_str(r["prediction"])
+    return n
+
+class ABTestRequest(TypedDict):
+    username: str
+    page: int
+
+class GetABTestingRespond[D: str | DataURL](TypedDict):
+    groundTruth: D
+    a: D
+    b: D
+    selected: Literal["a", "b", "n"] | None
+
+class UpdateABTestingRequest[D: str | DataURL](ABTestRequest):
+    selected: Literal["a", "b", "n"]
+
+def convert_get_ab_testing_response(r: GetABTestingRespond[DataURL]) -> GetABTestingRespond[str]:
+    n = cast(GetABTestingRespond[str], r)
+    n["groundTruth"] = dataurl_to_str(r["groundTruth"])
+    n["a"] = dataurl_to_str(r["a"])
+    n["b"] = dataurl_to_str(r["b"])
     return n
 
 
