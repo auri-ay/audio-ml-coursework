@@ -46,8 +46,10 @@ def generate_data(user: str):
 
         x, sr = librosa.load(file)
 
+        ground_truth_x = process_audio(ground_truth_settings, x, sr)
+
         result = classical.model(
-            to_tensor(classical.scaler.transform(calculate_classical_features(x, sr).to_numpy().reshape(1, -1))))[0]
+            to_tensor(classical.scaler.transform(calculate_classical_features(ground_truth_x, sr).to_numpy().reshape(1, -1))))[0]
         pred = AmpSetting(gain=result[0].item(), low=result[1].item(), mid=result[2].item(), treble=result[3].item())
 
         random_setting = AmpSetting(gain=random.random(), low=random.random(), mid=random.random(),
@@ -154,7 +156,7 @@ def create_app(test_config=None):
         soundfile.write(a_file, normalise_volume(a), sr, format="ogg")
 
         b_file = io.BytesIO()
-        soundfile.write(b_file, normalise_volume(a), sr, format="ogg")
+        soundfile.write(b_file, normalise_volume(b), sr, format="ogg")
 
         return convert_get_ab_testing_response(
             GetABTestingRespond(groundTruth=DataURL(data=ground_truth_file.getvalue(), media_type="audio/ogg"),
