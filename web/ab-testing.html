@@ -21,7 +21,7 @@
                 <input type="radio" name="sample" value="a">
                 Sample A
             </label>
-            <audio controls></audio>
+            <audio controls id="a-audio-player"></audio>
         </div>
 
         <div class="row">
@@ -29,7 +29,7 @@
                 <input type="radio" name="sample" value="b">
                 Sample B
             </label>
-            <audio controls></audio>
+            <audio controls id="b-audio-player"></audio>
         </div>
 
         <div class="row">
@@ -44,11 +44,11 @@
 <div>
     <h2>Bottom Text</h2>
     <div class="row">
-        <input type="button" value="Back" disabled>
+        <input type="button" value="Back" id="back-button" disabled>
         <label class="row">
-            <input type="text">/<span id="test-count-label">10000</span>
+            <input type="text" id="test-count-label" value="1">/<span>50</span>
         </label>
-        <input type="button" value="Next" disabled>
+        <input type="button" value="Next" id="next-button">
     </div>
 </div>
 <script src="ab-testing.js"></script>

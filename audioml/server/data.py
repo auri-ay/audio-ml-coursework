@@ -42,7 +42,7 @@ class GetABTestingRespond[D: str | DataURL](TypedDict):
     b: D
     selected: Literal["a", "b", "n"] | None
 
-class UpdateABTestingRequest[D: str | DataURL](ABTestRequest):
+class SetABTestingRequest[D: str | DataURL](ABTestRequest):
     selected: Literal["a", "b", "n"]
 
 def convert_get_ab_testing_response(r: GetABTestingRespond[DataURL]) -> GetABTestingRespond[str]:

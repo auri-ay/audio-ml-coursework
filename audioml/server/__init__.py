@@ -3,7 +3,7 @@ import random
 from typing import cast
 
 from pathlib import Path
-from audioml.server.data import GetABTestingRespond, convert_get_ab_testing_response, ABTestRequest
+from audioml.server.data import GetABTestingRespond, convert_get_ab_testing_response, ABTestRequest, SetABTestingRequest
 from audioml.shared.misc import normalise_volume
 import io
 import flask
@@ -26,13 +26,13 @@ with open("dump/classical.pickel", "rb") as f:
 audioPath = Path("data/raw/")
 all_files = glob.glob(str(audioPath / "**" / "*.wav"))
 
-jsonFile = Path("dump/abTest.json")
+pickedData = Path("dump/abTest.pickel")
 
-if jsonFile.exists():
-    with open(jsonFile) as f:
-        data = pd.read_json(f)
+if pickedData.exists():
+    with open(pickedData, "rb") as f:
+        data = pickle.load(f)
 else:
-    data = pd.DataFrame(columns=["user", "page", "selection", "a", "b", "ground_truth_a"])
+    data = pd.DataFrame(columns=["user", "page", "file", "selection", "a", "b", "ground_truth", "pred_is_a"])
 
 
 def generate_data(user: str):
@@ -50,12 +50,17 @@ def generate_data(user: str):
             to_tensor(classical.scaler.transform(calculate_classical_features(x, sr).to_numpy().reshape(1, -1))))[0]
         pred = AmpSetting(gain=result[0].item(), low=result[1].item(), mid=result[2].item(), treble=result[3].item())
 
-        ground_truth_a = random.choice([True, False])
-        d.append({"user": user, "page": i, "selection": None, "a": ground_truth_settings if ground_truth_a else pred,
-                  "b": pred if ground_truth_a else ground_truth_settings, "ground_truth_a": ground_truth_a})
+        random_setting = AmpSetting(gain=random.random(), low=random.random(), mid=random.random(),
+                                    treble=random.random())
+
+        pred_is_a = random.choice([True, False])
+        d.append({"user": user, "page": i, "file": file, "selection": None,
+                  "a": pred if pred_is_a else random_setting,
+                  "b": random_setting if pred_is_a else pred, "ground_truth": ground_truth_settings,
+                  "pred_is_a": pred_is_a})
 
     df2 = pd.DataFrame(d)
-    data = pd.concat(data, df2)
+    data = pd.concat([data, df2])
 
 
 try:
@@ -134,9 +139,41 @@ def create_app(test_config=None):
         if len(data[data["user"] == body["username"]]) == 0:
             generate_data(body["username"])
 
-        row = data[data["user"] == body["username"]][data["page"] == body["page"]]
+        row = data[(data["user"] == body["username"]) & (data["page"] == body["page"])].iloc[0]
 
-        print(row)
-        return "mrow"
+        x, sr = librosa.load(row["file"])
+
+        ground_truth = process_audio(row["ground_truth"], x, sr)
+        a = process_audio(row["a"], x, sr)
+        b = process_audio(row["b"], x, sr)
+
+        ground_truth_file = io.BytesIO()
+        soundfile.write(ground_truth_file, normalise_volume(ground_truth), sr, format="ogg")
+
+        a_file = io.BytesIO()
+        soundfile.write(a_file, normalise_volume(a), sr, format="ogg")
+
+        b_file = io.BytesIO()
+        soundfile.write(b_file, normalise_volume(a), sr, format="ogg")
+
+        return convert_get_ab_testing_response(
+            GetABTestingRespond(groundTruth=DataURL(data=ground_truth_file.getvalue(), media_type="audio/ogg"),
+                                a=DataURL(data=a_file.getvalue(), media_type="audio/ogg"),
+                                b=DataURL(data=b_file.getvalue(), media_type="audio/ogg"),
+                                selected=row["selection"]))
+
+    @app.route('/api/setAB', methods=['POST'])
+    def setAB():
+        body: SetABTestingRequest = cast(SetABTestingRequest, request.get_json())
+
+        if len(data[data["user"] == body["username"]]) == 0:
+            generate_data(body["username"])
+
+        data.loc[data.index[(data["user"] == body["username"]) & (data["page"] == body["page"])][0], "selection"] = body["selected"]
+
+        with open(pickedData, "wb") as f:
+            pickle.dump(data, f)
+
+        return "meow"
 
     return app
