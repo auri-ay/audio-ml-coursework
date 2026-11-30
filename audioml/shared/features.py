@@ -1,3 +1,4 @@
+from audioml.shared import feat_ext
 from functools import partial
 from typing import Callable, overload
 
@@ -7,7 +8,6 @@ import pandas as pd
 from librosa.feature import rms, spectral_centroid, zero_crossing_rate
 
 from . import DEFAULT_SAMPLE_RATE
-
 
 def calculate_features(f: Callable[[pd.Series, np.ndarray, int], pd.Series], row: pd.Series | np.ndarray | None = None,
                        sample_rate: None | int = None) -> pd.Series:
@@ -36,26 +36,43 @@ def calculate_features(f: Callable[[pd.Series, np.ndarray, int], pd.Series], row
 
     return f(new_row, x, sr)
 
+@overload
+def calculate_naive_features(row: pd.Series) -> pd.Series: ...
 
-def _classical_features(new_row: pd.Series, x: np.ndarray, sr: int, normalise: bool = False):
-    if normalise:
-        x = x / np.max(np.abs(x)) * np.iinfo(x.dtype).max
-        print(np.iinfo(x.dtype).max)
 
-    S = np.abs(librosa.stft(x))
+@overload
+def calculate_naive_features(row: np.ndarray, sample_rate: int) -> pd.Series: ...
 
-    r = rms(S=S)[0]
-    sc = spectral_centroid(y=x, sr=sr)[0]
-    zcr = zero_crossing_rate(x)[0]
-    new_row["root_mean_square_mean"] = np.mean(r)
-    new_row["root_mean_square_variance"] = np.var(r)
-    new_row["spectral_centroid_mean"] = np.mean(sc)
-    new_row["spectral_centroid_variance"] = np.var(sc)
-    new_row["zero_crossing_rate_mean"] = np.mean(zcr)
-    new_row["zero_crossing_rate_variance"] = np.var(zcr)
 
-    return new_row
+def calculate_naive_features(row: pd.Series | np.ndarray | None = None,
+                                       sample_rate: None | int = None) -> pd.Series:
+    def _inner(new_row: pd.Series, x: np.ndarray, sr: int) -> pd.Series:
+        new_row["root_mean_square"] = feat_ext.root_mean_square(x)
+        new_row["spectral_centroid"] = feat_ext.spectral_centroid(x, sr=sr)
+        new_row["zero_crossing_rate"] = feat_ext.zero_crossing_rate(x)
+        return new_row
 
+    return calculate_features(_inner, row, sample_rate)
+
+
+@overload
+def calculate_naive_over_time_features(row: pd.Series) -> pd.Series: ...
+
+
+@overload
+def calculate_naive_over_time_features(row: np.ndarray, sample_rate: int) -> pd.Series: ...
+
+
+def calculate_naive_over_time_features(row: pd.Series | np.ndarray | None = None,
+                                       sample_rate: None | int = None) -> pd.Series:
+    def _inner(new_row: pd.Series, x: np.ndarray, sr: int) -> pd.Series:
+        S = np.abs(librosa.stft(x))
+        new_row["root_mean_square"] = rms(S=S)[0]
+        new_row["spectral_centroid"] = spectral_centroid(y=x, sr=sr)[0]
+        new_row["zero_crossing_rate"] = zero_crossing_rate(x)[0]
+        return new_row
+
+    return calculate_features(_inner, row, sample_rate)
 
 @overload
 def calculate_classical_features(row: pd.Series) -> pd.Series: ...
@@ -67,20 +84,21 @@ def calculate_classical_features(row: np.ndarray, sample_rate: int) -> pd.Series
 
 def calculate_classical_features(row: pd.Series | np.ndarray | None = None,
                                  sample_rate: None | int = None) -> pd.Series:
-    return calculate_features(_classical_features, row, sample_rate)
+    def _inner(new_row: pd.Series, x: np.ndarray, sr: int):
+        S = np.abs(librosa.stft(x))
 
+        r = rms(S=S)[0]
+        sc = spectral_centroid(y=x, sr=sr)[0]
+        zcr = zero_crossing_rate(x)[0]
+        new_row["root_mean_square_mean"] = np.mean(r)
+        new_row["root_mean_square_variance"] = np.var(r)
+        new_row["spectral_centroid_mean"] = np.mean(sc)
+        new_row["spectral_centroid_variance"] = np.var(sc)
+        new_row["zero_crossing_rate_mean"] = np.mean(zcr)
+        new_row["zero_crossing_rate_variance"] = np.var(zcr)
 
-@overload
-def calculate_normalised_classical_features(row: pd.Series) -> pd.Series: ...
-
-
-@overload
-def calculate_normalised_classical_features(row: np.ndarray, sample_rate: int) -> pd.Series: ...
-
-
-def calculate_normalised_classical_features(row: pd.Series | np.ndarray | None = None,
-                                            sample_rate: None | int = None) -> pd.Series:
-    return calculate_features(partial(_classical_features, normalise =True), row, sample_rate)
+        return new_row
+    return calculate_features(_inner, row, sample_rate)
 
 
 @overload
