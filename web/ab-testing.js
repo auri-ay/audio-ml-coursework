@@ -50,7 +50,7 @@ function get(page) {
         if (xhr.status === 200) {
             const data = JSON.parse(xhr.responseText);
             console.log(data)
-            groundTruthAudioPlayer.src = data["groundTruthIsA"] ? data["a"] : data["b"]
+            groundTruthAudioPlayer.src = data["groundTruth"]
             AAudioPlayer.src = data["a"]
             BAudioPlayer.src = data["b"]
             for (i of document.querySelectorAll('input[name="sample"]')) {
